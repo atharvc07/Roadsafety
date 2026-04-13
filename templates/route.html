@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Route Risk — AccidentAI</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+        rel="stylesheet" />
+
+    <style>
+        :root {
+            --bg: #080b14;
+            --surf: #0d1117;
+            --surf2: #111827;
+            --border: rgba(255, 255, 255, 0.07);
+            --accent: #00e5ff;
+            --a2: #7c3aed;
+            --muted: #64748b;
+            --low: #22c55e;
+            --mod: #f59e0b;
+            --high: #f97316;
+            --crit: #ef4444;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg);
+            color: #e2e8f0;
+        }
+
+        .page {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* NAV */
+        nav {
+            flex-shrink: 0;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1.5rem;
+            background: rgba(8, 11, 20, .98);
+            border-bottom: 1px solid var(--border);
+            z-index: 3000;
+        }
+
+        .brand {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .links {
+            display: flex;
+            gap: 1.5rem;
+        }
+
+        .links a {
+            color: var(--muted);
+            font-size: .875rem;
+            font-weight: 500;
+            text-decoration: none;
+            transition: color .2s;
+        }
+
+        .links a:hover,
+        .links a.active {
+            color: #fff;
+        }
+
+        /* LAYOUT */
+        .body {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 52px);
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 340px;
+            flex-shrink: 0;
+            height: 100%;
+            background: var(--surf);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 2000;
+        }
+
+        .sb-head {
+            padding: 1rem 1.2rem .75rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sb-head h2 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: .2rem;
+        }
+
+        .sb-head p {
+            font-size: .73rem;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .sb-sec {
+            padding: .85rem 1.2rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sec-lbl {
+            font-size: .67rem;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            display: block;
+            margin-bottom: .55rem;
+        }
+
+        /* input boxes */
+        .loc-box {
+            display: flex;
+            flex-direction: column;
+            gap: .5rem;
+        }
+
+        .loc-row {
+            position: relative;
+        }
+
+        .loc-dot {
+            position: absolute;
+            left: .75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .loc-inp {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: .6rem .8rem .6rem 2.1rem;
+            color: #fff;
+            font-size: .84rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color .2s;
+        }
+
+        .loc-inp:focus {
+            border-color: var(--accent);
+        }
+
+        .loc-inp::placeholder {
+            color: var(--muted);
+        }
+
+        /* dashed connector between dots */
+        .loc-connector {
+            display: flex;
+            align-items: center;
+            padding-left: .95rem;
+            margin: -2px 0;
+        }
+
+        .loc-connector-line {
+            width: 2px;
+            height: 14px;
+            background: repeating-linear-gradient(to bottom, #4b5563 0, #4b5563 3px, transparent 3px, transparent 6px);
+            margin: 0 auto;
+        }
+
+        /* suggestion dropdown */
+        .sug-wrap {
+            position: relative;
+        }
+
+        .sug-list {
+            position: absolute;
+            top: calc(100% + 3px);
+            left: 0;
+            right: 0;
+            z-index: 500;
+            background: var(--surf2);
+            border: 1px solid rgba(255, 255, 255, .12);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .6);
+            display: none;
+        }
+
+        .sug-list.open {
+            display: block;
+        }
+
+        .sug-item {
+            padding: .52rem .85rem;
+            font-size: .78rem;
+            color: #ccc;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border);
+            transition: background .15s;
+        }
+
+        .sug-item:last-child {
+            border-bottom: none;
+        }
+
+        .sug-item:hover {
+            background: rgba(0, 229, 255, .08);
+            color: #fff;
+        }
+
+        .sug-item b {
+            color: #fff;
+            display: block;
+            font-size: .8rem;
+        }
+
+        .analyze-btn {
+            width: 100%;
+            padding: .7rem;
+            margin-top: .6rem;
+            background: linear-gradient(135deg, var(--a2), var(--accent));
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: .9rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            transition: opacity .2s, transform .1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: .5rem;
+        }
+
+        .analyze-btn:hover {
+            opacity: .88;
+            transform: translateY(-1px);
+        }
+
+        .analyze-btn:disabled {
+            opacity: .35;
+            cursor: default;
+            transform: none;
+        }
+
+        /* ROUTE SUMMARY CARD */
+        .summary-card {
+            display: none;
+            margin: .85rem 1.2rem;
+            background: var(--surf2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .summary-card.show {
+            display: block;
+        }
+
+        .summary-top {
+            padding: .85rem 1rem;
+        }
+
+        .summary-verdict {
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+            padding: .6rem .85rem;
+            border-radius: 8px;
+            margin-bottom: .65rem;
+            font-size: .9rem;
+            font-weight: 700;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: .4rem;
+        }
+
+        .s-stat {
+            background: rgba(255, 255, 255, .04);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: .5rem .7rem;
+        }
+
+        .s-stat .sv {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .s-stat .sl {
+            font-size: .65rem;
+            color: var(--muted);
+            margin-top: .1rem;
+        }
+
+        /* SEGMENT BAR */
+        .seg-bar-wrap {
+            padding: .65rem 1rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .seg-bar-lbl {
+            font-size: .68rem;
+            color: var(--muted);
+            margin-bottom: .35rem;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+        }
+
+        .seg-bar {
+            display: flex;
+            height: 8px;
+            border-radius: 99px;
+            overflow: hidden;
+            gap: 1px;
+        }
+
+        .seg-bar-item {
+            height: 100%;
+            transition: width .5s;
+        }
+
+        .seg-legend {
+            display: flex;
+            gap: .6rem;
+            flex-wrap: wrap;
+            margin-top: .4rem;
+        }
+
+        .seg-leg-item {
+            display: flex;
+            align-items: center;
+            gap: .3rem;
+            font-size: .68rem;
+            color: #aaa;
+        }
+
+        .seg-leg-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        /* WAYPOINT LIST */
+        .waypoints {
+            padding: .65rem 1rem;
+            border-top: 1px solid var(--border);
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .wp-lbl {
+            font-size: .68rem;
+            color: var(--muted);
+            margin-bottom: .4rem;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+        }
+
+        .wp-item {
+            display: flex;
+            align-items: center;
+            gap: .55rem;
+            padding: .35rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, .04);
+            font-size: .75rem;
+        }
+
+        .wp-item:last-child {
+            border-bottom: none;
+        }
+
+        .wp-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .wp-sev {
+            font-weight: 600;
+        }
+
+        .wp-coord {
+            color: var(--muted);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .66rem;
+            margin-left: auto;
+        }
+
+        /* STATUS */
+        .statusbar {
+            padding: .6rem 1.2rem;
+            margin-top: auto;
+            border-top: 1px solid var(--border);
+            font-size: .71rem;
+            color: var(--muted);
+            flex-shrink: 0;
+        }
+
+        .pbar {
+            height: 2px;
+            background: rgba(255, 255, 255, .05);
+            border-radius: 99px;
+            margin-top: .28rem;
+            overflow: hidden;
+        }
+
+        .pfil {
+            height: 100%;
+            background: linear-gradient(90deg, var(--a2), var(--accent));
+            width: 0%;
+            transition: width .2s;
+        }
+
+        /* MAP */
+        .map-wrap {
+            flex: 1;
+            position: relative;
+            height: 100%;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #111;
+            z-index: 1;
+        }
+
+        /* OVERLAY */
+        #ov {
+            position: absolute;
+            inset: 0;
+            z-index: 999;
+            background: rgba(8, 11, 20, .82);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: .75rem;
+            backdrop-filter: blur(6px);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .3s;
+        }
+
+        #ov.on {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .spin {
+            width: 34px;
+            height: 34px;
+            border: 3px solid rgba(0, 229, 255, .12);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        #ov-pct {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        #ov-msg {
+            color: #fff;
+            font-size: .86rem;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        #ov-sub {
+            color: var(--muted);
+            font-size: .73rem;
+            text-align: center;
+        }
+
+        /* Leaflet popup */
+        .rpop .leaflet-popup-content-wrapper {
+            background: #0d1117;
+            border: 1px solid rgba(0, 229, 255, .25);
+            border-radius: 10px;
+            color: #e2e8f0;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, .7);
+            padding: 0;
+        }
+
+        .rpop .leaflet-popup-content {
+            margin: 0;
+            padding: 0;
+        }
+
+        .rpop .leaflet-popup-tip {
+            background: #0d1117;
+        }
+
+        .pu {
+            padding: .8rem .92rem;
+            min-width: 190px;
+        }
+
+        .pu-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: .3rem;
+            padding: .2rem .6rem;
+            border-radius: 99px;
+            font-size: .68rem;
+            font-weight: 700;
+            margin-bottom: .4rem;
+        }
+
+        .pu-title {
+            font-size: .95rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: .1rem;
+        }
+
+        .pu-conf {
+            font-size: .72rem;
+            color: var(--muted);
+            margin-bottom: .35rem;
+        }
+
+        .pu-bars {}
+
+        .pu-bar-row {
+            display: flex;
+            align-items: center;
+            gap: .4rem;
+            margin-top: .18rem;
+        }
+
+        .pu-bar-lbl {
+            font-size: .66rem;
+            color: #888;
+            width: 55px;
+            flex-shrink: 0;
+        }
+
+        .pu-bar-bg {
+            flex: 1;
+            height: 5px;
+            background: rgba(255, 255, 255, .07);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .pu-bar-fill {
+            height: 100%;
+            border-radius: 99px;
+        }
+
+        .pu-coord {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .63rem;
+            color: #555;
+            margin-top: .4rem;
+            padding-top: .38rem;
+            border-top: 1px solid rgba(255, 255, 255, .06);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        @media(max-width:720px) {
+            .sidebar {
+                width: 100%;
+                height: 48%;
+            }
+
+            .body {
+                flex-direction: column;
+            }
+
+            .map-wrap {
+                height: 52%;
+                flex: unset;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page">
+
+        <nav>
+            <div class="brand">🚦 AccidentAI</div>
+            <div class="links">
+                <a href="/">Home</a>
+                <a href="/predict">Predict</a>
+                <a href="/route" class="active">Route Risk</a>
+                <a href="/heatmap">Heatmap</a>
+                <a href="/results">Results</a>
+            </div>
+        </nav>
+
+        <div class="body">
+
+            <!-- ══ SIDEBAR ══ -->
+            <aside class="sidebar">
+
+                <div class="sb-head">
+                    <h2>🛣️ Route Risk Analyser</h2>
+                    <p>Enter your start and end points. The model analyses every segment of your actual road route and
+                        flags accident-prone zones.</p>
+                </div>
+
+                <!-- Inputs -->
+                <div class="sb-sec">
+                    <span class="sec-lbl">Your Journey</span>
+
+                    <div class="loc-box">
+                        <!-- START -->
+                        <div class="sug-wrap">
+                            <div class="loc-row">
+                                <div class="loc-dot" style="background:#22c55e;box-shadow:0 0 6px #22c55e88"></div>
+                                <input id="start-inp" class="loc-inp" type="text"
+                                    placeholder="Start — e.g. Times Square, NY" oninput="debounce('start',this.value)"
+                                    onfocus="openSug('start')" onblur="setTimeout(()=>closeSug('start'),200)" />
+                            </div>
+                            <div id="start-sugs" class="sug-list"></div>
+                        </div>
+
+                        <!-- connector -->
+                        <div class="loc-connector">
+                            <div style="padding-left:3px">
+                                <div class="loc-connector-line"></div>
+                            </div>
+                        </div>
+
+                        <!-- END -->
+                        <div class="sug-wrap">
+                            <div class="loc-row">
+                                <div class="loc-dot" style="background:#ef4444;box-shadow:0 0 6px #ef444488"></div>
+                                <input id="end-inp" class="loc-inp" type="text" placeholder="End — e.g. JFK Airport, NY"
+                                    oninput="debounce('end',this.value)" onfocus="openSug('end')"
+                                    onblur="setTimeout(()=>closeSug('end'),200)" />
+                            </div>
+                            <div id="end-sugs" class="sug-list"></div>
+                        </div>
+                    </div>
+
+                    <button class="analyze-btn" id="ana-btn" onclick="analyzeRoute()">
+                        🔍 Analyse Route
+                    </button>
+                </div>
+
+                <!-- Summary card (hidden until analysis done) -->
+                <div class="summary-card" id="summary-card">
+
+                    <div class="summary-top">
+                        <!-- Verdict banner -->
+                        <div class="summary-verdict" id="verdict-banner"></div>
+
+                        <!-- Stats grid -->
+                        <div class="summary-stats">
+                            <div class="s-stat">
+                                <div class="sv" id="stat-dist">—</div>
+                                <div class="sl">Total Distance</div>
+                            </div>
+                            <div class="s-stat">
+                                <div class="sv" id="stat-dur">—</div>
+                                <div class="sl">Est. Duration</div>
+                            </div>
+                            <div class="s-stat">
+                                <div class="sv" id="stat-pts">—</div>
+                                <div class="sl">Points Checked</div>
+                            </div>
+                            <div class="s-stat">
+                                <div class="sv" id="stat-risky">—</div>
+                                <div class="sl">Risky Segments</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Segment breakdown bar -->
+                    <div class="seg-bar-wrap">
+                        <div class="seg-bar-lbl">Risk Distribution Along Route</div>
+                        <div class="seg-bar" id="seg-bar"></div>
+                        <div class="seg-legend">
+                            <div class="seg-leg-item">
+                                <div class="seg-leg-dot" style="background:var(--low)"></div>Low
+                            </div>
+                            <div class="seg-leg-item">
+                                <div class="seg-leg-dot" style="background:var(--mod)"></div>Moderate
+                            </div>
+                            <div class="seg-leg-item">
+                                <div class="seg-leg-dot" style="background:var(--high)"></div>High
+                            </div>
+                            <div class="seg-leg-item">
+                                <div class="seg-leg-dot" style="background:var(--crit)"></div>Very High
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Waypoint list -->
+                    <div class="waypoints">
+                        <div class="wp-lbl">Checked Points</div>
+                        <div id="wp-list"></div>
+                    </div>
+
+                </div>
+
+                <!-- Status -->
+                <div class="statusbar">
+                    <div id="stxt">Enter a start and end point to begin.</div>
+                    <div class="pbar">
+                        <div class="pfil" id="pfil"></div>
+                    </div>
+                </div>
+
+            </aside>
+
+            <!-- MAP -->
+            <div class="map-wrap">
+                <div id="map"></div>
+                <div id="ov">
+                    <div class="spin"></div>
+                    <div id="ov-pct">0%</div>
+                    <div id="ov-msg">Fetching route…</div>
+                    <div id="ov-sub">Open Source Routing Machine</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ══════════════════════════════════════════════════════════════════
+        //  MAP INIT
+        // ══════════════════════════════════════════════════════════════════
+        const map = L.map('map', { center: [39.5, -98.35], zoom: 4, zoomControl: true });
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }).addTo(map);
+        setTimeout(() => map.invalidateSize(), 100);
+        setTimeout(() => map.invalidateSize(), 500);
+        window.addEventListener('resize', () => map.invalidateSize());
+
+        // ── Layers ──────────────────────────────────────────────────────────
+        let routeGroup = L.layerGroup().addTo(map);
+        let markerGroup = L.layerGroup().addTo(map);
+
+        // ── State ───────────────────────────────────────────────────────────
+        let startCoord = null, endCoord = null;
+        let weather = null;
+
+        const SEV = [
+            { label: 'Low', color: '#22c55e', bg: 'rgba(34,197,94,.15)', border: 'rgba(34,197,94,.5)', emoji: '🟢' },
+            { label: 'Moderate', color: '#f59e0b', bg: 'rgba(245,158,11,.15)', border: 'rgba(245,158,11,.5)', emoji: '🟡' },
+            { label: 'High', color: '#f97316', bg: 'rgba(249,115,22,.15)', border: 'rgba(249,115,22,.5)', emoji: '🟠' },
+            { label: 'Very High', color: '#ef4444', bg: 'rgba(239,68,68,.15)', border: 'rgba(239,68,68,.5)', emoji: '🔴' },
+        ];
+
+        // ══════════════════════════════════════════════════════════════════
+        //  UI HELPERS
+        // ══════════════════════════════════════════════════════════════════
+        const $ = id => document.getElementById(id);
+        function setSt(m, p) { $('stxt').textContent = m; if (p != null) $('pfil').style.width = p + '%'; }
+        function showOv(m, s, p = 0) { $('ov-msg').textContent = m; $('ov-sub').textContent = s; $('ov-pct').textContent = p + '%'; $('ov').classList.add('on'); }
+        function updPct(p) { $('ov-pct').textContent = Math.round(p) + '%'; }
+        function hideOv() { $('ov').classList.remove('on'); }
+        function trunc(s, n) { return s.length > n ? s.slice(0, n) + '…' : s; }
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+        function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m'; }
+        function fmtDur(s) { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h > 0 ? `${h}h ${m}m` : `${m} min`; }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  GEOCODE with debounce
+        // ══════════════════════════════════════════════════════════════════
+        let timers = {};
+        function debounce(which, val) {
+            clearTimeout(timers[which]);
+            if (val.length < 3) { closeSug(which); return; }
+            timers[which] = setTimeout(() => fetchSuggestions(which, val), 420);
+        }
+
+        async function fetchSuggestions(which, query) {
+            try {
+                const res = await fetch('/api/geocode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: query }) });
+                const data = await res.json();
+                if (data.error || !data.suggestions) return;
+                renderSugs(which, data.suggestions);
+            } catch (e) { }
+        }
+
+        function renderSugs(which, sugs) {
+            const box = $(which + '-sugs');
+            box.innerHTML = '';
+            sugs.slice(0, 5).forEach(s => {
+                const el = document.createElement('div'); el.className = 'sug-item';
+                el.innerHTML = `<b>${trunc(s.display_name, 55)}</b>${s.lat.toFixed(3)}, ${s.lng.toFixed(3)}`;
+                el.onmousedown = () => selectLocation(which, s);
+                box.appendChild(el);
+            });
+            box.classList.add('open');
+        }
+
+        function selectLocation(which, loc) {
+            $(which + '-inp').value = trunc(loc.display_name, 60);
+            if (which === 'start') startCoord = loc;
+            else endCoord = loc;
+            closeSug(which);
+
+            // Place a marker on the map
+            const col = which === 'start' ? '#22c55e' : '#ef4444';
+            const lbl = which === 'start' ? 'A' : 'B';
+            const icon = L.divIcon({
+                className: '',
+                iconSize: [28, 36], iconAnchor: [14, 36], popupAnchor: [0, -38],
+                html: `<div style="width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${col};border:2px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.5)"><span style="transform:rotate(45deg);color:#fff;font-weight:700;font-size:.75rem">${lbl}</span></div><div style="width:2px;height:8px;background:${col};margin:0 auto;border-radius:0 0 2px 2px"></div>`
+            });
+            // Remove old marker for this endpoint
+            markerGroup.eachLayer(l => { if (l._endpointType === which) markerGroup.removeLayer(l); });
+            const m = L.marker([loc.lat, loc.lng], { icon });
+            m._endpointType = which;
+            markerGroup.addLayer(m);
+            map.setView([loc.lat, loc.lng], 13);
+        }
+
+        function openSug(which) { const b = $(which + '-sugs'); if (b.children.length) b.classList.add('open'); }
+        function closeSug(which) { $(which + '-sugs').classList.remove('open'); }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  MAIN: ANALYSE ROUTE
+        // ══════════════════════════════════════════════════════════════════
+        async function analyzeRoute() {
+            if (!startCoord) { setSt('❌ Please select a start location.'); return; }
+            if (!endCoord) { setSt('❌ Please select an end location.'); return; }
+
+            const btn = $('ana-btn'); btn.disabled = true;
+            routeGroup.clearLayers();
+
+            // ── Step 1: Fetch weather at midpoint ──────────────────────────
+            showOv('Fetching live weather…', 'Open-Meteo API', 5);
+            const midLat = (startCoord.lat + endCoord.lat) / 2;
+            const midLng = (startCoord.lng + endCoord.lng) / 2;
+            try {
+                const wr = await fetch('/api/weather', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lat: midLat, lng: midLng }) });
+                weather = await wr.json();
+            } catch (e) { weather = null; }
+
+            // ── Step 2: Fetch actual road route from OSRM ──────────────────
+            showOv('Fetching road route…', 'Open Source Routing Machine', 15);
+            setSt('Getting route from OSRM…', 15);
+
+            let routeData;
+            try {
+                // OSRM public API — completely free, no key
+                const url = `https://router.project-osrm.org/route/v1/driving/`
+                    + `${startCoord.lng},${startCoord.lat};${endCoord.lng},${endCoord.lat}`
+                    + `?overview=full&geometries=geojson&steps=false`;
+                const res = await fetch(url);
+                const data = await res.json();
+                if (!data.routes || data.routes.length === 0) {
+                    setSt('❌ Could not find a driving route between these points.'); hideOv(); btn.disabled = false; return;
+                }
+                routeData = data.routes[0];
+            } catch (e) {
+                setSt('❌ Route fetch failed: ' + e.message); hideOv(); btn.disabled = false; return;
+            }
+
+            const totalDist = routeData.distance;    // metres
+            const totalDur = routeData.duration;    // seconds
+            const coords = routeData.geometry.coordinates;  // [lng,lat] pairs
+
+            setSt(`Route: ${fmtDist(totalDist)} · ${fmtDur(totalDur)} · Sampling risk points…`, 20);
+
+            // ── Step 3: Sample evenly-spaced points along the route ─────────
+            // Target ~20 check points regardless of route length
+            const N_POINTS = 20;
+            const samplePts = sampleAlongRoute(coords, N_POINTS);
+
+            // ── Step 4: Predict risk at each sample point ────────────────────
+            showOv('Analysing ' + samplePts.length + ' route segments…', 'CNN + BiLSTM + GRU model', 20);
+
+            const predictions = [];
+            for (let i = 0; i < samplePts.length; i++) {
+                const pt = samplePts[i];
+                const pred = await predictPoint(pt[1], pt[0]);   // lat, lng
+                predictions.push({ pt, pred });
+                updPct(20 + Math.round((i + 1) / samplePts.length * 70));
+                await sleep(0);
+            }
+
+            // ── Step 5: Draw the route with color-coded segments ────────────
+            showOv('Drawing risk map…', '', 92);
+            drawColoredRoute(coords, samplePts, predictions);
+
+            // ── Step 6: Show summary ─────────────────────────────────────────
+            const counts = [0, 0, 0, 0];
+            predictions.forEach(({ pred }) => { if (pred) counts[pred.prediction]++; });
+
+            showSummary(totalDist, totalDur, predictions, counts);
+
+            // Fit map to route
+            const latLngs = coords.map(c => [c[1], c[0]]);
+            map.fitBounds(L.latLngBounds(latLngs), { padding: [30, 30] });
+
+            hideOv();
+            btn.disabled = false;
+
+            const riskLevel = getOverallRisk(counts, predictions.length);
+            setSt(`✅ Analysis complete — route is ${riskLevel.label}. ${counts[2] + counts[3]} high-risk segment(s) found.`, 100);
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  SAMPLE EVENLY-SPACED POINTS ALONG ROUTE GEOMETRY
+        // ══════════════════════════════════════════════════════════════════
+        function sampleAlongRoute(coords, n) {
+            if (coords.length <= n) return [...coords];
+            const step = Math.floor(coords.length / n);
+            const result = [];
+            for (let i = 0; i < n; i++) result.push(coords[Math.min(i * step, coords.length - 1)]);
+            // Always include the last point
+            if (result[result.length - 1] !== coords[coords.length - 1])
+                result[result.length - 1] = coords[coords.length - 1];
+            return result;
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  DRAW COLOR-CODED ROUTE SEGMENTS
+        // ══════════════════════════════════════════════════════════════════
+        function drawColoredRoute(allCoords, samplePts, predictions) {
+            routeGroup.clearLayers();
+
+            // Build lookup: for each coord in allCoords, what's the nearest prediction?
+            // We split allCoords into segments between sample points
+            const n = samplePts.length;
+
+            // First draw a dark base line for the full route
+            L.polyline(allCoords.map(c => [c[1], c[0]]), {
+                color: '#1e293b', weight: 8, opacity: .8
+            }).addTo(routeGroup);
+
+            // Find indices of sample points in allCoords
+            const sampleIndices = samplePts.map(sp => {
+                let best = -1, bestDist = Infinity;
+                allCoords.forEach((c, i) => {
+                    const d = Math.hypot(c[0] - sp[0], c[1] - sp[1]);
+                    if (d < bestDist) { bestDist = d; best = i; }
+                });
+                return best;
+            });
+
+            // Draw each segment with its risk color
+            for (let seg = 0; seg < n; seg++) {
+                const pred = predictions[seg]?.pred;
+                if (!pred) continue;
+
+                const sev = pred.prediction;
+                const color = SEV[sev].color;
+
+                const from = seg === 0 ? 0 : sampleIndices[seg - 1];
+                const to = seg === n - 1 ? allCoords.length - 1 : sampleIndices[seg];
+
+                if (from >= to) continue;
+                const segCoords = allCoords.slice(from, to + 1).map(c => [c[1], c[0]]);
+
+                const line = L.polyline(segCoords, {
+                    color,
+                    weight: 5,
+                    opacity: .9,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                });
+                line.bindPopup(makePopup(pred, samplePts[seg]), { className: 'rpop', maxWidth: 250 });
+                line.addTo(routeGroup);
+
+                // Risk marker at sample point
+                const pt = samplePts[seg];
+                const dot = L.circleMarker([pt[1], pt[0]], {
+                    radius: 6, color: '#fff', fillColor: color,
+                    fillOpacity: 1, weight: 2, opacity: .9
+                });
+                dot.bindPopup(makePopup(pred, pt), { className: 'rpop', maxWidth: 250 });
+                dot.addTo(routeGroup);
+            }
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  PREDICT single point
+        // ══════════════════════════════════════════════════════════════════
+        async function predictPoint(lat, lng) {
+            const w = weather || {}, now = new Date();
+            const p = {
+                temperature: w.temperature ?? 65,
+                wind_chill: w.wind_chill ?? 60,
+                humidity: w.humidity ?? 60,
+                pressure: w.pressure ?? 29.9,
+                visibility: w.visibility ?? 10,
+                wind_speed: w.wind_speed ?? 8,
+                precipitation: w.precipitation ?? 0,
+                latitude: lat, longitude: lng, distance: .5,
+                hour: w.hour ?? now.getHours(),
+                day_of_week: w.day_of_week ?? ((now.getDay() || 7) - 1),
+                month: w.month ?? (now.getMonth() + 1),
+                is_weekend: w.is_weekend ?? ((now.getDay() === 0 || now.getDay() === 6) ? 1 : 0),
+                is_rush_hour: w.is_rush_hour ?? 0,
+                amenity: 0, bump: 0, crossing: 1, give_way: 0, junction: 1,
+                no_exit: 0, railway: 0, roundabout: 0, station: 0, stop: 0,
+                traffic_calming: 0, traffic_signal: 1, turning_loop: 0,
+            };
+            try {
+                const res = await fetch('/api/predict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+                const d = await res.json(); return d.error ? null : d;
+            } catch { return null; }
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  POPUP
+        // ══════════════════════════════════════════════════════════════════
+        function makePopup(pred, pt) {
+            if (!pred) return '<div class="pu"><div style="color:#888;font-size:.8rem">No prediction</div></div>';
+            const sev = SEV[pred.prediction];
+            const barColors = ['#22c55e', '#f59e0b', '#f97316', '#ef4444'];
+            const bars = Object.entries(pred.probabilities).map(([k, v], i) =>
+                `<div class="pu-bar-row"><div class="pu-bar-lbl">${k}</div><div class="pu-bar-bg"><div class="pu-bar-fill" style="width:${v}%;background:${barColors[i]}"></div></div><div style="font-size:.66rem;color:#fff;font-weight:600;width:28px;text-align:right">${v}%</div></div>`
+            ).join('');
+            const lat = pt[1].toFixed(4), lng = pt[0].toFixed(4);
+            return `<div class="pu">
+        <div class="pu-badge" style="background:${sev.bg};border:1px solid ${sev.border};color:${sev.color}">${sev.emoji} ${sev.label} Risk</div>
+        <div class="pu-title">Confidence: ${pred.confidence}%</div>
+        <div class="pu-conf">${pred.description}</div>
+        <div class="pu-bars">${bars}</div>
+        <div class="pu-coord"><span>${lat}°N</span><span>${Math.abs(lng)}°W</span></div>
+    </div>`;
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  SUMMARY PANEL
+        // ══════════════════════════════════════════════════════════════════
+        function getOverallRisk(counts, total) {
+            const highPct = (counts[2] + counts[3]) / total;
+            if (highPct >= .5) return SEV[3];
+            if (highPct >= .25) return SEV[2];
+            const modPct = counts[1] / total;
+            if (modPct >= .5) return SEV[1];
+            return SEV[0];
+        }
+
+        function showSummary(dist, dur, predictions, counts) {
+            const total = predictions.length;
+            const risk = getOverallRisk(counts, total);
+            const risky = counts[2] + counts[3];
+
+            // Verdict banner
+            const banner = $('verdict-banner');
+            banner.style.background = risk.bg;
+            banner.style.border = `1px solid ${risk.border}`;
+            banner.style.color = risk.color;
+            banner.innerHTML = `<span style="font-size:1.2rem">${risk.emoji}</span>`
+                + `<div><div style="font-size:.95rem">${risk.label} Risk Route</div>`
+                + `<div style="font-size:.72rem;opacity:.8;font-weight:400">${risky} of ${total} segments are High or Very High risk</div></div>`;
+
+            $('stat-dist').textContent = fmtDist(dist);
+            $('stat-dur').textContent = fmtDur(dur);
+            $('stat-pts').textContent = total;
+            $('stat-risky').textContent = risky;
+
+            // Segment bar
+            const bar = $('seg-bar');
+            const cols = ['#22c55e', '#f59e0b', '#f97316', '#ef4444'];
+            bar.innerHTML = counts.map((c, i) =>
+                `<div class="seg-bar-item" style="width:${(c / total * 100).toFixed(1)}%;background:${cols[i]}"></div>`
+            ).join('');
+
+            // Waypoint list
+            const list = $('wp-list');
+            list.innerHTML = predictions.map(({ pt, pred }, i) => {
+                if (!pred) return '';
+                const sev = SEV[pred.prediction];
+                const lat = pt[1].toFixed(3), lng = pt[0].toFixed(3);
+                return `<div class="wp-item">
+            <div class="wp-dot" style="background:${sev.color}"></div>
+            <div class="wp-sev" style="color:${sev.color}">${sev.emoji} ${sev.label}</div>
+            <div style="font-size:.7rem;color:#888">${pred.confidence}%</div>
+            <div class="wp-coord">${lat}, ${lng}</div>
+        </div>`;
+            }).join('');
+
+            $('summary-card').classList.add('show');
+        }
+    </script>
+</body>
+
+</html>

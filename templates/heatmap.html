@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Risk Heatmap — AccidentAI</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+        rel="stylesheet" />
+
+    <style>
+        :root {
+            --bg: #080b14;
+            --surface: #0d1117;
+            --border: rgba(255, 255, 255, 0.07);
+            --accent: #00e5ff;
+            --accent2: #7c3aed;
+            --muted: #64748b;
+            --low: #22c55e;
+            --mod: #f59e0b;
+            --high: #f97316;
+            --crit: #ef4444;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg);
+            color: #e2e8f0;
+        }
+
+        .page {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* NAVBAR */
+        nav {
+            flex-shrink: 0;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 1.5rem;
+            background: rgba(8, 11, 20, 0.98);
+            border-bottom: 1px solid var(--border);
+            z-index: 3000;
+        }
+
+        .brand {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .links {
+            display: flex;
+            gap: 1.5rem;
+        }
+
+        .links a {
+            color: var(--muted);
+            font-size: .875rem;
+            font-weight: 500;
+            text-decoration: none;
+            transition: color .2s;
+        }
+
+        .links a:hover,
+        .links a.active {
+            color: #fff;
+        }
+
+        /* LAYOUT */
+        .body {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 52px);
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 290px;
+            flex-shrink: 0;
+            height: 100%;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 2000;
+        }
+
+        .sb-head {
+            padding: 1rem 1.15rem .7rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sb-head h2 {
+            font-size: .95rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: .2rem;
+        }
+
+        .sb-head p {
+            font-size: .72rem;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .sb-sec {
+            padding: .8rem 1.15rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sb-sec>.sec-label {
+            font-size: .66rem;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            display: block;
+            margin-bottom: .5rem;
+        }
+
+        /* search */
+        .s-row {
+            display: flex;
+            gap: .4rem;
+        }
+
+        .s-inp {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: .55rem .8rem;
+            color: #fff;
+            font-size: .84rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color .2s;
+        }
+
+        .s-inp:focus {
+            border-color: var(--accent);
+        }
+
+        .s-inp::placeholder {
+            color: var(--muted);
+        }
+
+        .s-btn {
+            padding: .55rem .9rem;
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            border: none;
+            border-radius: 7px;
+            color: #fff;
+            font-size: .8rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            white-space: nowrap;
+            transition: opacity .2s;
+        }
+
+        .s-btn:hover {
+            opacity: .85;
+        }
+
+        .s-btn:disabled {
+            opacity: .35;
+            cursor: default;
+        }
+
+        .sugs {
+            margin-top: .45rem;
+            display: flex;
+            flex-direction: column;
+            gap: .25rem;
+        }
+
+        .sug {
+            padding: .48rem .7rem;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: .74rem;
+            color: #ccc;
+            line-height: 1.4;
+            transition: background .15s, border-color .15s;
+        }
+
+        .sug:hover {
+            background: rgba(0, 229, 255, 0.08);
+            border-color: rgba(0, 229, 255, .35);
+            color: #fff;
+        }
+
+        .sug strong {
+            color: #fff;
+            display: block;
+            font-size: .76rem;
+            margin-bottom: .06rem;
+        }
+
+        /* view toggle */
+        .view-btns {
+            display: flex;
+            gap: .35rem;
+        }
+
+        .vbtn {
+            flex: 1;
+            padding: .45rem .4rem;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: transparent;
+            color: var(--muted);
+            font-size: .72rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .2s;
+            font-family: inherit;
+            text-align: center;
+        }
+
+        .vbtn.active {
+            background: rgba(0, 229, 255, 0.1);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* quality */
+        .ctrl-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: .28rem;
+        }
+
+        .ctrl-lbl {
+            font-size: .79rem;
+            color: #ccc;
+        }
+
+        .ctrl-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .76rem;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        input[type=range] {
+            width: 100%;
+            margin-top: .3rem;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .q-hints {
+            display: flex;
+            justify-content: space-between;
+            font-size: .63rem;
+            color: var(--muted);
+            margin-top: .18rem;
+        }
+
+        /* legend */
+        .legend {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: .3rem;
+            margin-top: .38rem;
+        }
+
+        .leg {
+            display: flex;
+            align-items: center;
+            gap: .38rem;
+            padding: .4rem .6rem;
+            border-radius: 7px;
+            border: 1px solid transparent;
+            cursor: default;
+        }
+
+        .leg-pin {
+            width: 20px;
+            height: 24px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .leg.ll {
+            background: rgba(34, 197, 94, .08);
+            border-color: rgba(34, 197, 94, .25);
+        }
+
+        .leg.lm {
+            background: rgba(245, 158, 11, .08);
+            border-color: rgba(245, 158, 11, .25);
+        }
+
+        .leg.lh {
+            background: rgba(249, 115, 22, .08);
+            border-color: rgba(249, 115, 22, .25);
+        }
+
+        .leg.lc {
+            background: rgba(239, 68, 68, .08);
+            border-color: rgba(239, 68, 68, .25);
+        }
+
+        .leg-txt b {
+            color: #fff;
+            display: block;
+            font-size: .73rem;
+        }
+
+        .leg-txt small {
+            color: var(--muted);
+            font-size: .65rem;
+        }
+
+        /* stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: .28rem;
+            margin-top: .38rem;
+        }
+
+        .stat {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: .48rem .3rem;
+            text-align: center;
+        }
+
+        .stat .n {
+            font-size: .92rem;
+            font-weight: 700;
+        }
+
+        .stat .l {
+            font-size: .59rem;
+            color: var(--muted);
+            margin-top: .06rem;
+        }
+
+        /* weather */
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .28rem;
+            margin-top: .38rem;
+        }
+
+        .chip {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: .24rem .5rem;
+            font-size: .68rem;
+            color: #ccc;
+        }
+
+        .chip span {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        /* status */
+        .statusbar {
+            padding: .6rem 1.15rem;
+            margin-top: auto;
+            border-top: 1px solid var(--border);
+            font-size: .71rem;
+            color: var(--muted);
+            flex-shrink: 0;
+        }
+
+        .pbar {
+            height: 2px;
+            background: rgba(255, 255, 255, .05);
+            border-radius: 99px;
+            margin-top: .28rem;
+            overflow: hidden;
+        }
+
+        .pfil {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent2), var(--accent));
+            width: 0%;
+            transition: width .2s;
+        }
+
+        /* MAP */
+        .map-wrap {
+            flex: 1;
+            position: relative;
+            height: 100%;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #111;
+            z-index: 1;
+        }
+
+        /* OVERLAY */
+        #ov {
+            position: absolute;
+            inset: 0;
+            z-index: 999;
+            background: rgba(8, 11, 20, .82);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: .75rem;
+            backdrop-filter: blur(6px);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .3s;
+        }
+
+        #ov.on {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .spin {
+            width: 34px;
+            height: 34px;
+            border: 3px solid rgba(0, 229, 255, .12);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        #ov-pct {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        #ov-msg {
+            color: #fff;
+            font-size: .86rem;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        #ov-sub {
+            color: var(--muted);
+            font-size: .73rem;
+            text-align: center;
+        }
+
+        /* ── CUSTOM PIN STYLES ── */
+        .risk-pin {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform .15s;
+            filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+        }
+
+        .risk-pin:hover {
+            transform: scale(1.2) translateY(-2px);
+        }
+
+        .pin-body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            font-size: 0;
+            /* icon added via JS */
+        }
+
+        .pin-tail {
+            width: 2px;
+            border-radius: 1px;
+            background: inherit;
+        }
+
+        /* Leaflet popup */
+        .cpop .leaflet-popup-content-wrapper {
+            background: #0d1117;
+            border: 1px solid rgba(0, 229, 255, .25);
+            border-radius: 12px;
+            color: #e2e8f0;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, .8);
+            padding: 0;
+        }
+
+        .cpop .leaflet-popup-content {
+            margin: 0;
+            padding: 0;
+        }
+
+        .cpop .leaflet-popup-tip {
+            background: #0d1117;
+        }
+
+        .pu {
+            padding: .82rem .92rem;
+            min-width: 200px;
+        }
+
+        .pu-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: .35rem;
+            padding: .22rem .65rem;
+            border-radius: 99px;
+            font-size: .7rem;
+            font-weight: 700;
+            margin-bottom: .5rem;
+        }
+
+        .pu-sev {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: .12rem;
+        }
+
+        .pu-conf {
+            font-size: .72rem;
+            color: var(--muted);
+            margin-bottom: .35rem;
+        }
+
+        .pu-bar-wrap {
+            margin-bottom: .5rem;
+        }
+
+        .pu-bar-row {
+            display: flex;
+            align-items: center;
+            gap: .45rem;
+            margin-top: .22rem;
+        }
+
+        .pu-bar-lbl {
+            font-size: .68rem;
+            color: #888;
+            width: 58px;
+            flex-shrink: 0;
+        }
+
+        .pu-bar-bg {
+            flex: 1;
+            height: 6px;
+            background: rgba(255, 255, 255, .07);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .pu-bar-fill {
+            height: 100%;
+            border-radius: 99px;
+            transition: width .4s;
+        }
+
+        .pu-coord {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .65rem;
+            color: #555;
+            margin-top: .45rem;
+            padding-top: .4rem;
+            border-top: 1px solid rgba(255, 255, 255, .06);
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page">
+
+        <nav>
+            <div class="brand">🚦 AccidentAI</div>
+            <div class="links">
+                <a href="/">Home</a>
+                <a href="/predict">Predict</a>
+                <a href="/heatmap" class="active">Heatmap</a>
+                <a href="/results">Results</a>
+                <a href="/route">Route Risk</a>
+            </div>
+        </nav>
+
+        <div class="body">
+
+            <!-- ══ SIDEBAR ══ -->
+            <aside class="sidebar">
+
+                <div class="sb-head">
+                    <h2>🗺️ City Risk Map</h2>
+                    <p>Type any US city — the model pins every zone with a risk marker you can click for details.</p>
+                </div>
+
+                <!-- Search -->
+                <div class="sb-sec">
+                    <span class="sec-label">Search Location</span>
+                    <div class="s-row">
+                        <input id="loc" class="s-inp" type="text" placeholder="Las Vegas, Miami FL, Chicago…"
+                            onkeydown="if(event.key==='Enter')go()" />
+                        <button class="s-btn" id="gobtn" onclick="go()">Go</button>
+                    </div>
+                    <div id="sugs" class="sugs"></div>
+                </div>
+
+                <!-- View toggle -->
+                <div class="sb-sec">
+                    <span class="sec-label">Map View</span>
+                    <div class="view-btns">
+                        <button class="vbtn active" id="v-pins" onclick="setView('pins')">📍 Risk Pins</button>
+                        <button class="vbtn" id="v-heat" onclick="setView('heat')">🔥 Heatmap</button>
+                        <button class="vbtn" id="v-both" onclick="setView('both')">✦ Both</button>
+                    </div>
+                </div>
+
+                <!-- Quality -->
+                <div class="sb-sec">
+                    <span class="sec-label">Coverage Quality</span>
+                    <div class="ctrl-row">
+                        <span class="ctrl-lbl">Prediction points</span>
+                        <span class="ctrl-val" id="qlbl">Medium — 100</span>
+                    </div>
+                    <input type="range" id="quality" min="1" max="3" value="2" step="1" oninput="updateQLabel()" />
+                    <div class="q-hints"><span>Fast (36)</span><span>Medium (100)</span><span>Detailed (225)</span>
+                    </div>
+                </div>
+
+                <!-- Legend -->
+                <div class="sb-sec">
+                    <span class="sec-label">Risk Legend</span>
+                    <div class="legend">
+                        <div class="leg ll">
+                            <div class="leg-pin">
+                                <?xml version="1.0"?><svg width="18" height="22" viewBox="0 0 18 22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M9 0C4.03 0 0 4.03 0 9c0 6.75 9 13 9 13s9-6.25 9-13C18 4.03 13.97 0 9 0z"
+                                        fill="#22c55e" />
+                                    <circle cx="9" cy="9" r="3.5" fill="rgba(255,255,255,0.5)" />
+                                </svg>
+                            </div>
+                            <div class="leg-txt"><b>Low</b><small>Severity 1</small></div>
+                        </div>
+                        <div class="leg lm">
+                            <div class="leg-pin"><svg width="18" height="22" viewBox="0 0 18 22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M9 0C4.03 0 0 4.03 0 9c0 6.75 9 13 9 13s9-6.25 9-13C18 4.03 13.97 0 9 0z"
+                                        fill="#f59e0b" />
+                                    <circle cx="9" cy="9" r="3.5" fill="rgba(255,255,255,0.5)" />
+                                </svg></div>
+                            <div class="leg-txt"><b>Moderate</b><small>Severity 2</small></div>
+                        </div>
+                        <div class="leg lh">
+                            <div class="leg-pin"><svg width="18" height="22" viewBox="0 0 18 22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M9 0C4.03 0 0 4.03 0 9c0 6.75 9 13 9 13s9-6.25 9-13C18 4.03 13.97 0 9 0z"
+                                        fill="#f97316" />
+                                    <circle cx="9" cy="9" r="3.5" fill="rgba(255,255,255,0.5)" />
+                                </svg></div>
+                            <div class="leg-txt"><b>High</b><small>Severity 3</small></div>
+                        </div>
+                        <div class="leg lc">
+                            <div class="leg-pin"><svg width="18" height="22" viewBox="0 0 18 22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M9 0C4.03 0 0 4.03 0 9c0 6.75 9 13 9 13s9-6.25 9-13C18 4.03 13.97 0 9 0z"
+                                        fill="#ef4444" />
+                                    <circle cx="9" cy="9" r="3.5" fill="rgba(255,255,255,0.5)" />
+                                </svg></div>
+                            <div class="leg-txt"><b>Very High</b><small>Severity 4</small></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="sb-sec" id="statsbox" style="display:none">
+                    <span class="sec-label">Zone Breakdown</span>
+                    <div class="stats">
+                        <div class="stat">
+                            <div class="n" style="color:var(--low)" id="st0">—</div>
+                            <div class="l">Low</div>
+                        </div>
+                        <div class="stat">
+                            <div class="n" style="color:var(--mod)" id="st1">—</div>
+                            <div class="l">Mod</div>
+                        </div>
+                        <div class="stat">
+                            <div class="n" style="color:var(--high)" id="st2">—</div>
+                            <div class="l">High</div>
+                        </div>
+                        <div class="stat">
+                            <div class="n" style="color:var(--crit)" id="st3">—</div>
+                            <div class="l">V.High</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Weather -->
+                <div class="sb-sec" id="wxbox" style="display:none">
+                    <span class="sec-label">Live Weather</span>
+                    <div class="chips" id="chips"></div>
+                </div>
+
+                <!-- Status -->
+                <div class="statusbar">
+                    <div id="stxt">Search a US city to begin.</div>
+                    <div class="pbar">
+                        <div class="pfil" id="pfil"></div>
+                    </div>
+                </div>
+
+            </aside>
+
+            <!-- MAP -->
+            <div class="map-wrap">
+                <div id="map"></div>
+
+                <div id="ov">
+                    <div class="spin"></div>
+                    <div id="ov-pct">0%</div>
+                    <div id="ov-msg">Analysing city…</div>
+                    <div id="ov-sub">CNN + BiLSTM + GRU model running</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ══════════════════════════════════════════════════════════════════
+        //  MAP INIT
+        // ══════════════════════════════════════════════════════════════════
+        const map = L.map('map', {
+            center: [39.5, -98.35], zoom: 4,
+            zoomControl: true, preferCanvas: false   // SVG renderer for crisp pins
+        });
+
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }).addTo(map);
+
+        setTimeout(() => map.invalidateSize(), 80);
+        setTimeout(() => map.invalidateSize(), 400);
+        window.addEventListener('resize', () => map.invalidateSize());
+
+        // ── Layers ─────────────────────────────────────────────────────────
+        let heatLayer = null;
+        let pinGroup = L.layerGroup().addTo(map);
+        let viewMode = 'pins';   // 'pins' | 'heat' | 'both'
+        let weather = null;
+        let cityBbox = null;
+
+        // ── Config ─────────────────────────────────────────────────────────
+        const SEV = [
+            { label: 'Low', color: '#22c55e', bg: 'rgba(34,197,94,.15)', border: 'rgba(34,197,94,.4)', emoji: '🟢' },
+            { label: 'Moderate', color: '#f59e0b', bg: 'rgba(245,158,11,.15)', border: 'rgba(245,158,11,.4)', emoji: '🟡' },
+            { label: 'High', color: '#f97316', bg: 'rgba(249,115,22,.15)', border: 'rgba(249,115,22,.4)', emoji: '🟠' },
+            { label: 'Very High', color: '#ef4444', bg: 'rgba(239,68,68,.15)', border: 'rgba(239,68,68,.4)', emoji: '🔴' },
+        ];
+        const QUALITY = { 1: { n: 6 }, 2: { n: 10 }, 3: { n: 15 } };
+
+        // ══════════════════════════════════════════════════════════════════
+        //  UI HELPERS
+        // ══════════════════════════════════════════════════════════════════
+        const $ = id => document.getElementById(id);
+        function setSt(m, p) { $('stxt').textContent = m; if (p != null) $('pfil').style.width = p + '%'; }
+        function showOv(m, s, p = 0) { $('ov-msg').textContent = m; $('ov-sub').textContent = s; $('ov-pct').textContent = p + '%'; $('ov').classList.add('on'); }
+        function updOvP(p) { $('ov-pct').textContent = Math.round(p) + '%'; }
+        function hideOv() { $('ov').classList.remove('on'); }
+        function updateQLabel() { const v = +$('quality').value; $('qlbl').textContent = { 1: 'Fast — 36', 2: 'Medium — 100', 3: 'Detailed — 225' }[v]; }
+        function trunc(s, n) { return s.length > n ? s.slice(0, n) + '…' : s; }
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+        function setView(mode) {
+            viewMode = mode;
+            ['pins', 'heat', 'both'].forEach(m => $('v-' + m).classList.toggle('active', m === mode));
+            applyView();
+        }
+        function applyView() {
+            // Pins
+            if (viewMode === 'heat') map.removeLayer(pinGroup);
+            else { if (!map.hasLayer(pinGroup)) map.addLayer(pinGroup); }
+            // Heat
+            if (!heatLayer) return;
+            if (viewMode === 'pins') map.removeLayer(heatLayer);
+            else { if (!map.hasLayer(heatLayer)) map.addLayer(heatLayer); }
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  GEOCODE
+        // ══════════════════════════════════════════════════════════════════
+        async function go() {
+            const q = $('loc').value.trim(); if (!q) return;
+            const btn = $('gobtn'); btn.disabled = true; btn.textContent = '…';
+            $('sugs').innerHTML = '';
+            try {
+                const res = await fetch('/api/geocode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: q }) });
+                const data = await res.json();
+                if (data.error) { setSt('❌ ' + data.error); return; }
+                data.suggestions.forEach((s, i) => {
+                    const el = document.createElement('div'); el.className = 'sug';
+                    el.innerHTML = '<strong>' + (i === 0 ? '📍 ' : '') + trunc(s.display_name, 56) + '</strong>'
+                        + '<span style="color:var(--muted);font-size:.68rem">' + s.lat.toFixed(3) + ', ' + s.lng.toFixed(3) + '</span>';
+                    el.onclick = () => loadCity(s);
+                    $('sugs').appendChild(el);
+                });
+                setSt('Click a result to generate the risk map.');
+            } catch (e) { setSt('❌ ' + e.message); }
+            finally { btn.disabled = false; btn.textContent = 'Go'; }
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  LOAD CITY
+        // ══════════════════════════════════════════════════════════════════
+        async function loadCity(loc) {
+            $('sugs').innerHTML = '';
+            cityBbox = loc.bbox;
+
+            if (cityBbox) {
+                map.fitBounds([[cityBbox.south, cityBbox.west], [cityBbox.north, cityBbox.east]], { padding: [20, 20], maxZoom: 13 });
+            } else {
+                map.setView([loc.lat, loc.lng], 12);
+            }
+            map.invalidateSize();
+
+            showOv('Fetching live weather…', trunc(loc.display_name, 48), 0);
+            setSt('Fetching weather…', 5);
+
+            try {
+                const wr = await fetch('/api/weather', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lat: loc.lat, lng: loc.lng }) });
+                weather = await wr.json();
+                renderChips(weather);
+            } catch (e) { weather = null; }
+
+            await buildMap(cityBbox || fallbackBbox(loc.lat, loc.lng));
+        }
+
+        function fallbackBbox(lat, lng) {
+            const span = 0.35;
+            return { south: lat - span / 2, north: lat + span / 2, west: lng - span / 2, east: lng + span / 2 };
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  BUILD MAP  — pins + optional heatmap
+        // ══════════════════════════════════════════════════════════════════
+        async function buildMap(bbox) {
+            const N = QUALITY[+$('quality').value].n;
+            const total = N * N;
+
+            // Clear old
+            pinGroup.clearLayers();
+            if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+
+            // Build grid over bbox
+            const latStep = (bbox.north - bbox.south) / (N - 1);
+            const lngStep = (bbox.east - bbox.west) / (N - 1);
+            const points = [];
+            for (let i = 0; i < N; i++)
+                for (let j = 0; j < N; j++)
+                    points.push({
+                        lat: +(bbox.south + latStep * i).toFixed(6),
+                        lng: +(bbox.west + lngStep * j).toFixed(6)
+                    });
+
+            const heatPts = [];
+            const counts = [0, 0, 0, 0];
+            let done = 0;
+
+            showOv('Analysing ' + total + ' zones…', 'CNN + BiLSTM + GRU running', 0);
+            setSt('Placing risk pins…', 8);
+
+            const BATCH = 8;
+            for (let b = 0; b < total; b += BATCH) {
+                const batch = points.slice(b, b + BATCH);
+                const preds = await Promise.all(batch.map(p => predict(p.lat, p.lng)));
+
+                preds.forEach((pred, idx) => {
+                    if (!pred) return;
+                    const p = batch[idx];
+                    const sev = pred.prediction;   // 0-3
+                    done++;
+                    counts[sev]++;
+
+                    // Heat data
+                    heatPts.push([p.lat, p.lng, (sev + 1) / 4]);
+
+                    // ── Build custom pin marker ──────────────────────────
+                    const s = SEV[sev];
+                    const conf = pred.confidence;           // 0-100
+                    // Pin size scales with confidence: 24px min → 36px max
+                    const sz = Math.round(24 + (conf / 100) * 12);
+                    const szHalf = sz / 2;
+
+                    const icon = L.divIcon({
+                        className: '',
+                        iconSize: [sz, sz + 8],
+                        iconAnchor: [szHalf, sz + 8],   // tip of pin at coordinate
+                        popupAnchor: [0, -(sz + 10)],
+                        html: `
+                    <div style="
+                        width:${sz}px; height:${sz}px;
+                        border-radius:50% 50% 50% 0;
+                        transform:rotate(-45deg);
+                        background:${s.color};
+                        border:2px solid rgba(255,255,255,0.35);
+                        box-shadow:0 3px 10px rgba(0,0,0,0.5),
+                                   0 0 0 3px ${s.color}33;
+                        display:flex; align-items:center; justify-content:center;
+                    ">
+                        <span style="
+                            transform:rotate(45deg);
+                            font-size:${Math.round(sz * 0.45)}px;
+                            line-height:1;
+                        ">${getPinIcon(sev)}</span>
+                    </div>
+                    <div style="
+                        width:2px; height:6px;
+                        background:${s.color};
+                        margin:0 auto;
+                        border-radius:0 0 2px 2px;
+                        box-shadow:0 2px 4px rgba(0,0,0,0.4);
+                    "></div>
+                `
+                    });
+
+                    const marker = L.marker([p.lat, p.lng], { icon, zIndexOffset: sev * 100 })
+                        .bindPopup(makePopup(pred, p, s), { className: 'cpop', maxWidth: 260 });
+                    pinGroup.addLayer(marker);
+                });
+
+                const pct = Math.round((done / total) * 100);
+                updOvP(pct);
+                setSt('Pinning zones… ' + done + '/' + total, 10 + pct * .87);
+                await sleep(0);
+            }
+
+            // Build heatmap (for optional "Both" or "Heat" view)
+            heatLayer = L.heatLayer(heatPts, {
+                radius: 40, blur: 30, maxZoom: 17,
+                gradient: { 0: '#22c55e', .3: '#f59e0b', .65: '#f97316', 1: '#ef4444' },
+                max: 1, minOpacity: .35
+            });
+
+            applyView();
+
+            // Stats
+            [0, 1, 2, 3].forEach(i => $('st' + i).textContent = counts[i]);
+            $('statsbox').style.display = '';
+
+            hideOv();
+            setSt('✅ ' + total + ' zones pinned — click any pin for full risk details.', 100);
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  ICONS per severity
+        // ══════════════════════════════════════════════════════════════════
+        function getPinIcon(sev) {
+            return ['✓', '!', '!!', '⚠'][sev];
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  PREDICT single point
+        // ══════════════════════════════════════════════════════════════════
+        async function predict(lat, lng) {
+            const w = weather || {}, now = new Date();
+            const p = {
+                temperature: w.temperature ?? 65,
+                wind_chill: w.wind_chill ?? 60,
+                humidity: w.humidity ?? 60,
+                pressure: w.pressure ?? 29.9,
+                visibility: w.visibility ?? 10,
+                wind_speed: w.wind_speed ?? 8,
+                precipitation: w.precipitation ?? 0,
+                latitude: lat, longitude: lng, distance: .5,
+                hour: w.hour ?? now.getHours(),
+                day_of_week: w.day_of_week ?? ((now.getDay() || 7) - 1),
+                month: w.month ?? (now.getMonth() + 1),
+                is_weekend: w.is_weekend ?? ((now.getDay() === 0 || now.getDay() === 6) ? 1 : 0),
+                is_rush_hour: w.is_rush_hour ?? 0,
+                amenity: 0, bump: 0, crossing: 1, give_way: 0, junction: 1,
+                no_exit: 0, railway: 0, roundabout: 0, station: 0, stop: 0,
+                traffic_calming: 0, traffic_signal: 1, turning_loop: 0,
+            };
+            try {
+                const res = await fetch('/api/predict', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+                const d = await res.json();
+                return d.error ? null : d;
+            } catch { return null; }
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  POPUP  — rich card with probability bars
+        // ══════════════════════════════════════════════════════════════════
+        function makePopup(pred, point, s) {
+            const barColors = ['#22c55e', '#f59e0b', '#f97316', '#ef4444'];
+            const bars = Object.entries(pred.probabilities).map(([k, v], i) => `
+        <div class="pu-bar-row">
+            <div class="pu-bar-lbl">${k}</div>
+            <div class="pu-bar-bg">
+                <div class="pu-bar-fill" style="width:${v}%;background:${barColors[i]}"></div>
+            </div>
+            <div style="font-size:.68rem;color:#fff;font-weight:600;width:30px;text-align:right">${v}%</div>
+        </div>`).join('');
+
+            return `<div class="pu">
+        <div class="pu-badge" style="background:${s.bg};border:1px solid ${s.border};color:${s.color}">
+            ${s.emoji} ${s.label} Risk Zone
+        </div>
+        <div class="pu-sev">${pred.icon} ${pred.severity} — ${pred.confidence}% confidence</div>
+        <div class="pu-conf">${pred.description}</div>
+        <div class="pu-bar-wrap">${bars}</div>
+        <div class="pu-coord">
+            <span>${point.lat.toFixed(4)}°N</span>
+            <span>${Math.abs(point.lng).toFixed(4)}°W</span>
+        </div>
+    </div>`;
+        }
+
+        // ══════════════════════════════════════════════════════════════════
+        //  WEATHER CHIPS
+        // ══════════════════════════════════════════════════════════════════
+        function renderChips(w) {
+            if (!w || w.error) return;
+            $('chips').innerHTML = [
+                ['🌡️', w.temperature + '°F'], ['💧', w.humidity + '%'],
+                ['🌬️', w.wind_speed + ' mph'], ['👁️', w.visibility + ' mi'],
+                ['🌧️', w.precipitation + ' in'], ['🕐', w.fetched_at]
+            ].map(([ic, v]) => `<div class="chip">${ic} <span>${v}</span></div>`).join('');
+            $('wxbox').style.display = '';
+        }
+    </script>
+</body>
+
+</html>

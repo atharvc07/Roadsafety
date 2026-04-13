@@ -1,0 +1,41 @@
+{
+  "time_steps": 5,
+  "n_features": 6,
+  "num_classes": 4,
+  "unique_classes": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "features": [
+    "Temperature(F)",
+    "Wind_Chill(F)",
+    "Humidity(%)",
+    "Pressure(in)",
+    "Visibility(mi)",
+    "Wind_Speed(mph)",
+    "Precipitation(in)",
+    "Amenity",
+    "Bump",
+    "Crossing",
+    "Give_Way",
+    "Junction",
+    "No_Exit",
+    "Railway",
+    "Roundabout",
+    "Station",
+    "Stop",
+    "Traffic_Calming",
+    "Traffic_Signal",
+    "Turning_Loop",
+    "Start_Lat",
+    "Start_Lng",
+    "Distance(mi)",
+    "Hour",
+    "DayOfWeek",
+    "Month",
+    "IsWeekend",
+    "IsRushHour"
+  ]
+}

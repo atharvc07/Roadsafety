@@ -1,0 +1,1 @@
+{"accuracy": 66.49, "f1_macro": 0.3393, "loss": 0.658, "num_classes": 4, "used_smote": true, "used_threshold_tuning": true}

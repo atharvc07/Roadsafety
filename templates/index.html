@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Traffic Accident Risk Prediction</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap"
+        rel="stylesheet" />
+</head>
+
+<body>
+    <!-- NAVBAR -->
+    <nav class="navbar">
+        <div class="nav-brand">🚦 AccidentAI</div>
+        <div class="nav-links">
+            <a href="/" class="active">Home</a>
+            <a href="/predict">Predict</a>
+            <a href="/results">Results</a>
+            <a href="/heatmap">Heatmap</a>
+            <a href="/route">Route Risk</a>
+        </div>
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero">
+        <div class="hero-content">
+            <div class="badge">Deep Learning • CNN + BiLSTM + GRU</div>
+            <h1>Traffic Accident<br /><span class="gradient-text">Risk Prediction</span></h1>
+            <p>A hybrid deep learning system that predicts accident severity using spatial,
+                temporal, and environmental features from the US Accidents dataset.</p>
+            <div class="hero-buttons">
+                <a href="/predict" class="btn btn-primary">🔍 Predict Risk Now</a>
+                <a href="/results" class="btn btn-secondary">📊 View Results</a>
+            </div>
+        </div>
+        <div class="hero-stats">
+            <div class="stat-card">
+                <div class="stat-number">{{ metrics.get('accuracy', '—') }}%</div>
+                <div class="stat-label">Test Accuracy</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">4</div>
+                <div class="stat-label">Severity Levels</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">28</div>
+                <div class="stat-label">Input Features</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">200K+</div>
+                <div class="stat-label">Training Samples</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- MODEL ARCHITECTURE -->
+    <section class="section">
+        <div class="container">
+            <h2 class="section-title">Model Architecture</h2>
+            <div class="arch-grid">
+                <div class="arch-card cnn">
+                    <div class="arch-icon">🔲</div>
+                    <h3>CNN Branch</h3>
+                    <p>Two Conv1D layers extract local spatial patterns from road and location features.</p>
+                    <div class="arch-tag">Spatial Features</div>
+                </div>
+                <div class="arch-card bilstm">
+                    <div class="arch-icon">↔️</div>
+                    <h3>BiLSTM Branch</h3>
+                    <p>Bidirectional LSTM captures forward and backward temporal dependencies.</p>
+                    <div class="arch-tag">Temporal Features</div>
+                </div>
+                <div class="arch-card gru">
+                    <div class="arch-icon">🔄</div>
+                    <h3>GRU Branch</h3>
+                    <p>Gated Recurrent Unit models sequential traffic patterns efficiently.</p>
+                    <div class="arch-tag">Sequential Patterns</div>
+                </div>
+                <div class="arch-card fusion">
+                    <div class="arch-icon">🔀</div>
+                    <h3>Fusion Layer</h3>
+                    <p>Concatenated outputs from all three branches feed into a classification head.</p>
+                    <div class="arch-tag">Hybrid Output</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FEATURE GROUPS -->
+    <section class="section alt-bg">
+        <div class="container">
+            <h2 class="section-title">Input Feature Categories</h2>
+            <div class="feature-grid">
+                <div class="feature-cat">
+                    <span class="feat-icon">🌤️</span>
+                    <h4>Weather (7)</h4>
+                    <p>Temperature, Humidity, Visibility, Wind Speed, Precipitation…</p>
+                </div>
+                <div class="feature-cat">
+                    <span class="feat-icon">🛣️</span>
+                    <h4>Road (13)</h4>
+                    <p>Junction, Traffic Signal, Crossing, Roundabout, Railway…</p>
+                </div>
+                <div class="feature-cat">
+                    <span class="feat-icon">📍</span>
+                    <h4>Location (3)</h4>
+                    <p>Latitude, Longitude, Distance from point of interest</p>
+                </div>
+                <div class="feature-cat">
+                    <span class="feat-icon">⏰</span>
+                    <h4>Time (5)</h4>
+                    <p>Hour, Day of Week, Month, Rush Hour Flag, Weekend Flag</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <p>Traffic Accident Risk Prediction System · CNN + BiLSTM + GRU · US Accidents Dataset</p>
+    </footer>
+</body>
+
+</html>

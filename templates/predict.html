@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Predict — AccidentAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* ── Location search ── */
+        .location-box {
+            background: rgba(99, 102, 241, 0.08);
+            border: 1px solid rgba(99, 102, 241, 0.35);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .location-box h3 {
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .search-row {
+            display: flex;
+            gap: .6rem;
+        }
+
+        .search-row .inp {
+            flex: 1;
+        }
+
+        .btn-search {
+            padding: .65rem 1.2rem;
+            background: linear-gradient(135deg, #6366f1, #06b6d4);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            font-size: .9rem;
+            transition: opacity .2s;
+        }
+
+        .btn-search:hover {
+            opacity: .88;
+        }
+
+        .btn-search:disabled {
+            opacity: .4;
+            cursor: default;
+        }
+
+        /* suggestions dropdown */
+        .suggestions {
+            margin-top: .6rem;
+            display: flex;
+            flex-direction: column;
+            gap: .4rem;
+        }
+
+        .suggestion-item {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: .65rem .9rem;
+            cursor: pointer;
+            font-size: .82rem;
+            color: #ccc;
+            transition: background .15s;
+        }
+
+        .suggestion-item:hover {
+            background: rgba(99, 102, 241, 0.2);
+            color: #fff;
+        }
+
+        .suggestion-item .place-name {
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .suggestion-item .place-coords {
+            color: #888;
+            font-size: .75rem;
+            margin-top: .15rem;
+        }
+
+        /* weather badge */
+        .weather-badge {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            flex-wrap: wrap;
+            background: rgba(6, 182, 212, 0.08);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            border-radius: 10px;
+            padding: .75rem 1rem;
+            margin-top: .75rem;
+            font-size: .82rem;
+            color: #ccc;
+        }
+
+        .weather-badge .wb-item {
+            display: flex;
+            align-items: center;
+            gap: .3rem;
+        }
+
+        .weather-badge .wb-val {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .weather-badge .wb-desc {
+            color: #06b6d4;
+            font-weight: 600;
+            font-size: .8rem;
+        }
+
+        .location-confirmed {
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            margin-top: .6rem;
+            color: #2ecc71;
+            font-size: .85rem;
+            font-weight: 600;
+        }
+
+        .step-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6366f1, #06b6d4);
+            color: #fff;
+            font-size: .7rem;
+            font-weight: 800;
+            margin-right: .4rem;
+        }
+
+        .section-note {
+            font-size: .78rem;
+            color: #888;
+            margin-top: .35rem;
+        }
+
+        /* auto-fill glow */
+        .inp.autofilled {
+            border-color: rgba(6, 182, 212, 0.6);
+            background: rgba(6, 182, 212, 0.07);
+            transition: all .4s;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">🚦 AccidentAI</div>
+        <div class="nav-links">
+            <a href="/">Home</a>
+            <a href="/predict" class="active">Predict</a>
+            <a href="/results">Results</a>
+            <a href="/heatmap">Heatmap</a>
+            <a href="/route">Route Risk</a>
+        </div>
+    </nav>
+
+    <div class="predict-wrapper">
+        <div class="predict-container">
+            <h1 class="page-title">🔍 Risk Prediction</h1>
+            <p class="page-sub">
+                Search any US location — weather fills in automatically.
+                Adjust road features and hit Predict.
+            </p>
+
+            <!-- ══════════════════════════════════════════════════════════ -->
+            <!-- STEP 1 — Location Search                                  -->
+            <!-- ══════════════════════════════════════════════════════════ -->
+            <div class="location-box">
+                <h3><span class="step-badge">1</span> Search Location</h3>
+                <div class="search-row">
+                    <input type="text" id="location-input" class="inp"
+                        placeholder="e.g. Texas, Times Square NY, I-95 Miami Florida"
+                        onkeydown="if(event.key==='Enter') searchLocation()" />
+                    <button class="btn-search" id="search-btn" onclick="searchLocation()">
+                        🔎 Search
+                    </button>
+                </div>
+
+                <!-- Suggestions -->
+                <div id="suggestions" class="suggestions"></div>
+
+                <!-- Confirmed location -->
+                <div id="location-confirmed" class="location-confirmed" style="display:none">
+                    ✅ <span id="confirmed-name"></span>
+                </div>
+
+                <!-- Live weather badge -->
+                <div id="weather-badge" class="weather-badge" style="display:none">
+                    <span class="wb-desc" id="wb-desc">Loading weather…</span>
+                    <span class="wb-item">🌡️ <span class="wb-val" id="wb-temp">—</span>°F</span>
+                    <span class="wb-item">💧 <span class="wb-val" id="wb-hum">—</span>%</span>
+                    <span class="wb-item">🌬️ <span class="wb-val" id="wb-wind">—</span> mph</span>
+                    <span class="wb-item">👁️ <span class="wb-val" id="wb-vis">—</span> mi</span>
+                    <span class="wb-item">🌧️ <span class="wb-val" id="wb-precip">—</span> in</span>
+                    <span style="color:#888;font-size:.75rem" id="wb-time"></span>
+                </div>
+
+                <p class="section-note">
+                    ℹ️ Weather is fetched live from Open-Meteo and fills the form automatically.
+                    You can still adjust any value manually.
+                </p>
+            </div>
+
+            <!-- ══════════════════════════════════════════════════════════ -->
+            <!-- STEP 2 — Adjust Details & Predict                         -->
+            <!-- ══════════════════════════════════════════════════════════ -->
+            <div class="form-grid">
+                <!-- LEFT -->
+                <div class="form-panel">
+                    <div class="form-section">
+                        <h3 class="form-section-title">
+                            <span class="step-badge">2</span>🌤️ Weather Conditions
+                            <span style="font-size:.75rem;color:#06b6d4;font-weight:400;margin-left:.5rem">
+                                (auto-filled from live data)
+                            </span>
+                        </h3>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label>Temperature (°F)</label>
+                                <input type="number" id="temperature" value="65" class="inp" />
+                            </div>
+                            <div class="input-group">
+                                <label>Wind Chill (°F)</label>
+                                <input type="number" id="wind_chill" value="60" class="inp" />
+                            </div>
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label>Humidity (%)</label>
+                                <input type="number" id="humidity" value="60" min="0" max="100" class="inp" />
+                            </div>
+                            <div class="input-group">
+                                <label>Pressure (inHg)</label>
+                                <input type="number" id="pressure" value="29.9" step="0.1" class="inp" />
+                            </div>
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label>Visibility (mi)</label>
+                                <input type="number" id="visibility" value="10" class="inp" />
+                            </div>
+                            <div class="input-group">
+                                <label>Wind Speed (mph)</label>
+                                <input type="number" id="wind_speed" value="8" class="inp" />
+                            </div>
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label>Precipitation (in)</label>
+                                <input type="number" id="precipitation" value="0" step="0.01" class="inp" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Time (hidden but auto-set) -->
+                    <div class="form-section">
+                        <h3 class="form-section-title">
+                            <span class="step-badge">3</span>⏰ Time
+                            <span style="font-size:.75rem;color:#06b6d4;font-weight:400;margin-left:.5rem">
+                                (set to current time automatically)
+                            </span>
+                        </h3>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label>Hour (0–23)</label>
+                                <input type="number" id="hour" value="12" min="0" max="23" class="inp" />
+                            </div>
+                            <div class="input-group">
+                                <label>Day of Week (0=Mon)</label>
+                                <input type="number" id="day_of_week" value="2" min="0" max="6" class="inp" />
+                            </div>
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label>Month (1–12)</label>
+                                <input type="number" id="month" value="6" min="1" max="12" class="inp" />
+                            </div>
+                        </div>
+                        <div class="toggle-row">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="is_weekend" class="toggle-inp" /> Weekend
+                            </label>
+                            <label class="toggle-label">
+                                <input type="checkbox" id="is_rush_hour" class="toggle-inp" /> Rush Hour
+                            </label>
+                        </div>
+
+                        <!-- Hidden lat/lng (set by geocode) -->
+                        <input type="hidden" id="latitude" value="37.0" />
+                        <input type="hidden" id="longitude" value="-95.0" />
+                        <input type="hidden" id="distance" value="0.5" />
+                    </div>
+                </div>
+
+                <!-- RIGHT -->
+                <div class="form-panel">
+                    <div class="form-section">
+                        <h3 class="form-section-title">
+                            <span class="step-badge">4</span>🛣️ Road Features
+                        </h3>
+                        <div class="checkbox-grid">
+                            <label class="cb-label"><input type="checkbox" id="crossing" class="cb" /> Crossing</label>
+                            <label class="cb-label"><input type="checkbox" id="junction" class="cb" /> Junction</label>
+                            <label class="cb-label"><input type="checkbox" id="traffic_signal" class="cb" checked />
+                                Traffic Signal</label>
+                            <label class="cb-label"><input type="checkbox" id="stop" class="cb" /> Stop Sign</label>
+                            <label class="cb-label"><input type="checkbox" id="roundabout" class="cb" />
+                                Roundabout</label>
+                            <label class="cb-label"><input type="checkbox" id="railway" class="cb" /> Railway</label>
+                            <label class="cb-label"><input type="checkbox" id="station" class="cb" /> Station</label>
+                            <label class="cb-label"><input type="checkbox" id="give_way" class="cb" /> Give Way</label>
+                            <label class="cb-label"><input type="checkbox" id="amenity" class="cb" /> Amenity</label>
+                            <label class="cb-label"><input type="checkbox" id="bump" class="cb" /> Speed Bump</label>
+                            <label class="cb-label"><input type="checkbox" id="no_exit" class="cb" /> No Exit</label>
+                            <label class="cb-label"><input type="checkbox" id="traffic_calming" class="cb" /> Traffic
+                                Calming</label>
+                            <label class="cb-label"><input type="checkbox" id="turning_loop" class="cb" /> Turning
+                                Loop</label>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary btn-full" onclick="predict()">
+                        ⚡ Predict Accident Risk
+                    </button>
+
+                    <!-- Result -->
+                    <div id="result-card" class="result-card hidden">
+                        <div id="result-location" class="result-desc" style="margin-bottom:.25rem;color:#06b6d4"></div>
+                        <div id="result-severity" class="result-severity"></div>
+                        <div id="result-confidence" class="result-confidence"></div>
+                        <div id="result-desc" class="result-desc"></div>
+                        <canvas id="prob-chart" height="180"></canvas>
+                    </div>
+
+                    <div id="error-msg" class="error-msg hidden"></div>
+                    <div id="loading" class="loading hidden">⏳ Running prediction…</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ── State ──────────────────────────────────────────────────────────────
+        let selectedLat = 37.0;
+        let selectedLng = -95.0;
+        let selectedLabel = '';
+        let probChart = null;
+
+        // ── Set current time defaults on page load ─────────────────────────────
+        (function setTimeDefaults() {
+            const now = new Date();
+            document.getElementById('hour').value = now.getHours();
+            document.getElementById('day_of_week').value = now.getDay() === 0 ? 6 : now.getDay() - 1;
+            document.getElementById('month').value = now.getMonth() + 1;
+            document.getElementById('is_weekend').checked = now.getDay() === 0 || now.getDay() === 6;
+            const h = now.getHours();
+            document.getElementById('is_rush_hour').checked = (h >= 7 && h <= 9) || (h >= 16 && h <= 18);
+        })();
+
+        // ── Geocode / search ────────────────────────────────────────────────────
+        async function searchLocation() {
+            const query = document.getElementById('location-input').value.trim();
+            const btn = document.getElementById('search-btn');
+            const sugBox = document.getElementById('suggestions');
+            const confDiv = document.getElementById('location-confirmed');
+
+            if (!query) return;
+
+            btn.disabled = true;
+            btn.textContent = '⏳ Searching…';
+            sugBox.innerHTML = '';
+            confDiv.style.display = 'none';
+            document.getElementById('weather-badge').style.display = 'none';
+
+            try {
+                const res = await fetch('/api/geocode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ location: query })
+                });
+                const data = await res.json();
+
+                if (data.error) {
+                    showError(data.error); return;
+                }
+
+                // Show suggestions
+                sugBox.innerHTML = '';
+                data.suggestions.forEach((s, i) => {
+                    const el = document.createElement('div');
+                    el.className = 'suggestion-item';
+                    el.innerHTML = `
+                <div class="place-name">${i === 0 ? '📍 ' : ''}${truncate(s.display_name, 70)}</div>
+                <div class="place-coords">Lat: ${s.lat.toFixed(4)}, Lng: ${s.lng.toFixed(4)}</div>`;
+                    el.onclick = () => selectLocation(s);
+                    sugBox.appendChild(el);
+                });
+
+                // Auto-select the best result
+                selectLocation(data.best);
+
+            } catch (e) {
+                showError('Search failed: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔎 Search';
+            }
+        }
+
+        // ── Select a location & fetch weather ──────────────────────────────────
+        async function selectLocation(loc) {
+            selectedLat = loc.lat;
+            selectedLng = loc.lng;
+            selectedLabel = loc.display_name;
+
+            // Update hidden inputs
+            document.getElementById('latitude').value = loc.lat;
+            document.getElementById('longitude').value = loc.lng;
+
+            // Show confirmed
+            const confDiv = document.getElementById('location-confirmed');
+            confDiv.style.display = 'flex';
+            document.getElementById('confirmed-name').textContent =
+                truncate(loc.display_name, 80);
+
+            // Clear old suggestions
+            document.getElementById('suggestions').innerHTML = '';
+
+            // Fetch live weather
+            await fetchWeather(loc.lat, loc.lng);
+        }
+
+        // ── Fetch live weather ──────────────────────────────────────────────────
+        async function fetchWeather(lat, lng) {
+            const badge = document.getElementById('weather-badge');
+            badge.style.display = 'flex';
+            document.getElementById('wb-desc').textContent = '⏳ Fetching live weather…';
+
+            try {
+                const res = await fetch('/api/weather', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lat, lng })
+                });
+                const w = await res.json();
+
+                if (w.error) {
+                    document.getElementById('wb-desc').textContent = '⚠️ Weather unavailable';
+                    return;
+                }
+
+                // ── Fill form fields with autofill highlight ──────────────
+                autoFill('temperature', w.temperature);
+                autoFill('wind_chill', w.wind_chill);
+                autoFill('humidity', w.humidity);
+                autoFill('pressure', w.pressure);
+                autoFill('visibility', w.visibility);
+                autoFill('wind_speed', w.wind_speed);
+                autoFill('precipitation', w.precipitation);
+
+                // Time fields
+                autoFill('hour', w.hour);
+                autoFill('day_of_week', w.day_of_week);
+                autoFill('month', w.month);
+                document.getElementById('is_weekend').checked = w.is_weekend === 1;
+                document.getElementById('is_rush_hour').checked = w.is_rush_hour === 1;
+
+                // ── Update weather badge ──────────────────────────────────
+                document.getElementById('wb-desc').textContent = w.weather_description;
+                document.getElementById('wb-temp').textContent = w.temperature;
+                document.getElementById('wb-hum').textContent = w.humidity;
+                document.getElementById('wb-wind').textContent = w.wind_speed;
+                document.getElementById('wb-vis').textContent = w.visibility;
+                document.getElementById('wb-precip').textContent = w.precipitation;
+                document.getElementById('wb-time').textContent = 'Updated: ' + w.fetched_at;
+
+            } catch (e) {
+                document.getElementById('wb-desc').textContent = '⚠️ Weather fetch failed';
+            }
+        }
+
+        function autoFill(id, value) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.value = value;
+            el.classList.add('autofilled');
+            setTimeout(() => el.classList.remove('autofilled'), 2000);
+        }
+
+        function truncate(str, n) {
+            return str.length > n ? str.slice(0, n) + '…' : str;
+        }
+
+        // ── Predict ─────────────────────────────────────────────────────────────
+        async function predict() {
+            const loading = document.getElementById('loading');
+            const resultCard = document.getElementById('result-card');
+            const errorMsg = document.getElementById('error-msg');
+
+            loading.classList.remove('hidden');
+            resultCard.classList.add('hidden');
+            errorMsg.classList.add('hidden');
+
+            const payload = {
+                temperature: parseFloat(document.getElementById('temperature').value) || 65,
+                wind_chill: parseFloat(document.getElementById('wind_chill').value) || 60,
+                humidity: parseFloat(document.getElementById('humidity').value) || 60,
+                pressure: parseFloat(document.getElementById('pressure').value) || 29.9,
+                visibility: parseFloat(document.getElementById('visibility').value) || 10,
+                wind_speed: parseFloat(document.getElementById('wind_speed').value) || 8,
+                precipitation: parseFloat(document.getElementById('precipitation').value) || 0,
+                latitude: selectedLat,
+                longitude: selectedLng,
+                distance: parseFloat(document.getElementById('distance').value) || 0.5,
+                hour: parseInt(document.getElementById('hour').value) || 12,
+                day_of_week: parseInt(document.getElementById('day_of_week').value) || 2,
+                month: parseInt(document.getElementById('month').value) || 6,
+                is_weekend: document.getElementById('is_weekend').checked ? 1 : 0,
+                is_rush_hour: document.getElementById('is_rush_hour').checked ? 1 : 0,
+                amenity: document.getElementById('amenity').checked ? 1 : 0,
+                bump: document.getElementById('bump').checked ? 1 : 0,
+                crossing: document.getElementById('crossing').checked ? 1 : 0,
+                give_way: document.getElementById('give_way').checked ? 1 : 0,
+                junction: document.getElementById('junction').checked ? 1 : 0,
+                no_exit: document.getElementById('no_exit').checked ? 1 : 0,
+                railway: document.getElementById('railway').checked ? 1 : 0,
+                roundabout: document.getElementById('roundabout').checked ? 1 : 0,
+                station: document.getElementById('station').checked ? 1 : 0,
+                stop: document.getElementById('stop').checked ? 1 : 0,
+                traffic_calming: document.getElementById('traffic_calming').checked ? 1 : 0,
+                traffic_signal: document.getElementById('traffic_signal').checked ? 1 : 0,
+                turning_loop: document.getElementById('turning_loop').checked ? 1 : 0,
+            };
+
+            try {
+                const res = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                loading.classList.add('hidden');
+
+                if (data.error) {
+                    showError('⚠️ ' + data.error); return;
+                }
+
+                // Location label
+                const locEl = document.getElementById('result-location');
+                locEl.textContent = selectedLabel ? '📍 ' + truncate(selectedLabel, 60) : '';
+
+                document.getElementById('result-severity').innerHTML =
+                    `${data.icon} Severity: <span style="color:${data.color}">${data.severity}</span>`;
+                document.getElementById('result-confidence').textContent =
+                    `Confidence: ${data.confidence}%`;
+                document.getElementById('result-desc').textContent = data.description;
+
+                if (probChart) probChart.destroy();
+                const ctx = document.getElementById('prob-chart').getContext('2d');
+                const labels = Object.keys(data.probabilities);
+                const values = Object.values(data.probabilities);
+                probChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Probability (%)',
+                            data: values,
+                            backgroundColor: ['#2ecc71', '#f39c12', '#e67e22', '#e74c3c'],
+                            borderRadius: 8,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { callbacks: { label: c => `${c.parsed.y}%` } }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true, max: 100,
+                                ticks: { color: '#aaa', callback: v => v + '%' },
+                                grid: { color: 'rgba(255,255,255,0.08)' }
+                            },
+                            x: { ticks: { color: '#ccc' }, grid: { display: false } }
+                        }
+                    }
+                });
+
+                resultCard.classList.remove('hidden');
+            } catch (err) {
+                loading.classList.add('hidden');
+                showError('⚠️ Network error: ' + err.message);
+            }
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('error-msg');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            document.getElementById('loading').classList.add('hidden');
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Results — AccidentAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap"
+        rel="stylesheet" />
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">🚦 AccidentAI</div>
+        <div class="nav-links">
+            <a href="/">Home</a>
+            <a href="/predict">Predict</a>
+            <a href="/results" class="active">Results</a>
+            <a href="/heatmap">Heatmap</a>
+            <a href="/route">Route Risk</a>
+        </div>
+    </nav>
+
+    <div class="container section">
+        <h1 class="page-title">📊 Model Training Results</h1>
+        <p class="page-sub">Performance metrics and visualizations from the trained CNN + BiLSTM + GRU model.</p>
+
+        <div class="results-grid">
+            <div class="result-img-card">
+                <h3>Training History</h3>
+                <img src="{{ url_for('static', filename='results/training_history.png') }}" alt="Training History"
+                    onerror="this.src=''; this.alt='Run train.py to generate this chart'" />
+            </div>
+            <div class="result-img-card">
+                <h3>Confusion Matrix</h3>
+                <img src="{{ url_for('static', filename='results/confusion_matrix.png') }}" alt="Confusion Matrix"
+                    onerror="this.src=''; this.alt='Run train.py to generate this chart'" />
+            </div>
+            <div class="result-img-card">
+                <h3>Feature Distribution</h3>
+                <img src="{{ url_for('static', filename='results/feature_groups.png') }}" alt="Feature Groups"
+                    onerror="this.src=''; this.alt='Run train.py to generate this chart'" />
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>Traffic Accident Risk Prediction System · CNN + BiLSTM + GRU · US Accidents Dataset</p>
+    </footer>
+</body>
+
+</html>
